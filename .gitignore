@@ -1,0 +1,10 @@
+# build trees
+**/source/out/
+**/source/build/
+output/
+# binaries built by CMake into the extension folder
+source/GMPinchScreens_gml/extensions/GMPinchScreens/*.pdb
+source/GMPinchScreens_gml/extensions/GMPinchScreens/*.lib
+source/GMPinchScreens_gml/extensions/GMPinchScreens/*.exp
+.DS_Store
+_work/

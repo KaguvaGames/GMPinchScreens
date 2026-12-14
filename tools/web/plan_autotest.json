@@ -1,0 +1,38 @@
+{
+  "timeout": 400000,
+  "pre": [],
+  "steps": [
+    {
+      "until": "shot tests ",
+      "timeout": 300000
+    },
+    {
+      "shot": "tests"
+    },
+    {
+      "until": "shot comet ",
+      "timeout": 300000
+    },
+    {
+      "shot": "comet"
+    },
+    {
+      "until": "shot table ",
+      "timeout": 300000
+    },
+    {
+      "shot": "table"
+    },
+    {
+      "until": "shot size ",
+      "timeout": 300000
+    },
+    {
+      "shot": "size"
+    },
+    {
+      "until": "RESULT=",
+      "timeout": 60000
+    }
+  ]
+}

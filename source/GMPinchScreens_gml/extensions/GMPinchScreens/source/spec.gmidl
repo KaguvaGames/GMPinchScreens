@@ -1,0 +1,309 @@
+[gml_api]
+module GMPinchScreens;
+
+// GMPinchScreens: lay phones side by side, pinch across the edge between them, and they become one big playfield.
+//
+// Flow: pinch_screens_set_callback(callback) -> pinch_screens_start("my game", "Ana's phone", PinchScreensNetwork.Local), and
+// every step pinch_screens_update(). Two fingers, one on each phone, swipe towards the edge between the phones: a Joined event
+// comes on both. Then pinch_screens_get_field() says where each screen lies, in millimetres, and
+// pinch_screens_draw_begin() / _end() draw in those millimetres: the same drawing code on every phone makes one picture.
+//
+// The devices find each other over the local network, or over a connection your game has already (UnifiedNet, GMNet, a relay...):
+// PinchScreensNetwork.Game, pinch_screens_set_transport and pinch_screens_receive.
+//
+// Functions that change something return a PinchScreensError at once (Ok = 0); pinch_screens_last_error() has the words.
+
+[global, bind = typed_gml]
+enum PinchScreensError : int32
+{
+    Ok = 0,
+    NotSupported = -1,       // browsers can't search the local network: use PinchScreensNetwork.Game
+    InvalidArgument = -2,
+    NotStarted = -3,
+    Failed = -4              // pinch_screens_last_error has the system's words
+}
+
+[global, bind = typed_gml]
+enum PinchScreensNetwork : int32
+{
+    Local = 0,               // the devices in the same Wi-Fi
+    Game = 1,                // your game carries the packets: pinch_screens_set_transport
+    ThisComputer = 2         // only other windows on the same computer: for tries while you make the game
+}
+
+[global, bind = typed_gml]
+enum PinchScreensEventType : int32
+{
+    DeviceFound = 0,         // another device with the same game is near. It is not part of the field yet
+    DeviceLost = 1,          // it left, or wasn't heard for 5 seconds
+    Swipe = 2,               // a finger on this device swiped off an edge: show something, the answer takes half a second
+    Joined = 3,              // that device is in this device's field now, or it lies somewhere else after a new pinch
+    Parted = 4,              // that device is no longer in the field. pinch_screens_get_count() = 1: alone again
+    Refused = 5,             // the swipe didn't join anything: reason
+    Message = 6              // pinch_screens_send of another device: text
+}
+
+// Why a swipe joined nothing
+[global, bind = typed_gml]
+enum PinchScreensReason : int32
+{
+    None = 0,
+    NoPartner = 1,           // nobody swiped at that moment. Most often it was just a swipe of the game: say nothing
+    NotAlike = 2,            // somebody did, but much slower, faster, earlier or later
+    Ambiguous = 3,           // several fitted: "one pair at a time, please"
+    NoAnswer = 4             // the other device chose somebody else, or the connection was too slow
+}
+
+// An edge of a screen, as GameMaker's directions: edge * 90
+[global, bind = typed_gml]
+enum PinchScreensEdge : int32
+{
+    Right = 0,
+    Top = 1,
+    Left = 2,
+    Bottom = 3
+}
+
+// The callback argument of pinch_screens_set_callback
+[global]
+class `[[PinchScreensEvent]]` prototype Object
+{
+    [field, type_hint = `PinchScreensEventType`]
+    property type : gmval { get; set; }
+    // The other device: 0 for Swipe and Refused
+    [field] property device : int32 { get; set; }
+    // Swipe and Joined: the edge of this screen. Joined is -1 when the pinch was between two others
+    [field] property edge : int32 { get; set; }
+    // Swipe and Joined: where on that edge, in pixels from its top or left end
+    [field] property position : real { get; set; }
+    [field, type_hint = `PinchScreensReason`]
+    property reason : gmval { get; set; }
+    // Message: what was sent. DeviceFound and DeviceLost: the device's name
+    [field] property text : string { get; set; }
+}
+
+// One screen of the field
+[global]
+class `[[PinchScreensScreen]]` prototype Object
+{
+    [field] property device : int32 { get; set; }
+    [field] property name : string { get; set; }
+    [field] property is_me : bool { get; set; }
+    [field] property is_host : bool { get; set; }
+    // The rectangle it covers in the field, in mm
+    [field] property x : real { get; set; }
+    [field] property y : real { get; set; }
+    [field] property width : real { get; set; }
+    [field] property height : real { get; set; }
+    // How it lies: 0, 90, 180 or 270, where its right side points as a GameMaker direction
+    [field] property angle : int32 { get; set; }
+    // The devices it touches
+    [field, type_hint = `int32[]`]
+    property beside : gmval { get; set; }
+}
+
+// The whole playfield. Alone, it is this screen
+[global]
+class `[[PinchScreensField]]` prototype Object
+{
+    // In mm. The left top corner is 0, 0; up is up on the host's screen
+    [field] property width : real { get; set; }
+    [field] property height : real { get; set; }
+    // The device that should run the game's rules. It stays the same while it stays in the field, also when others join
+    [field] property host : int32 { get; set; }
+    // Counts up with every change
+    [field] property version : int32 { get; set; }
+    // The host first, the others by number
+    [field, type_hint = `PinchScreensScreen[]`]
+    property screens : gmval { get; set; }
+}
+
+[global]
+class `[[PinchScreensDevice]]` prototype Object
+{
+    [field] property device : int32 { get; set; }
+    [field] property name : string { get; set; }
+    // Part of this device's field
+    [field] property joined : bool { get; set; }
+    // There and back, in ms
+    [field] property ping : real { get; set; }
+    // Its clock minus this one's, in ms
+    [field] property clock : real { get; set; }
+}
+
+[global]
+class `[[PinchScreensInfo]]` prototype Object
+{
+    // What the matching works with: pixels, and how many of them are one millimetre
+    [field] property width : real { get; set; }
+    [field] property height : real { get; set; }
+    [field] property pixels_per_mm : real { get; set; }
+    // false: the system doesn't tell its real size, and this is a guess. Let the player check it: pinch_screens_set_pixels_per_mm
+    [field] property exact : bool { get; set; }
+    // Where the size comes from, for a log
+    [field] property source : string { get; set; }
+}
+
+[global, bind = typed_gml]
+function pinch_screens_get_version() : string;
+
+// Why the last function that returned an error did so. "" after a success
+[global, bind = typed_gml]
+function pinch_screens_last_error() : string;
+
+// game: only devices with the same text see each other. Add a room name to it to keep tables apart ("chess/table 4").
+// name: what the others show for this device, up to 40 letters. network: a PinchScreensNetwork
+[global, bind = typed_gml]
+function pinch_screens_start(game : string, name : string, network : int32) : int32;
+
+// Leaves the field and the network. Runs by itself when the game ends
+[global, bind = typed_gml]
+function pinch_screens_stop();
+
+[global, bind = typed_gml]
+function pinch_screens_is_started() : bool;
+
+// callback(PinchScreensEvent), at the start of a later frame. Calling it again replaces the callback
+[global, bind = typed_gml]
+function pinch_screens_set_callback(callback : func);
+
+[global, bind = typed_gml]
+function pinch_screens_clear_callback();
+
+// This device's number: the same for the others. 0 before pinch_screens_start
+[global, bind = typed_gml]
+function pinch_screens_get_device() : int32;
+
+// An array of PinchScreensDevice: everyone near with the same game, also those in the field
+[global, bind = typed_gml, type_hint = `PinchScreensDevice[]`]
+function pinch_screens_get_devices() : gmval;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The screen and the fingers
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml, type_hint = `PinchScreensInfo`]
+function pinch_screens_get_screen() : gmval;
+
+// The size of what the player sees, in the pixels that pinch_screens_touch uses, and how many pixels of the window its width is
+// (0 = the same). pinch_screens_update does it for you.
+// A change (the phone was turned) takes this device out of the field
+[global, bind = typed_gml]
+function pinch_screens_set_size(width : real, height : real, window_width : real) : int32;
+
+// The real size, when the system's is wrong or a guess. 0 = the system's again
+[global, bind = typed_gml]
+function pinch_screens_set_pixels_per_mm(pixels_per_mm : real) : int32;
+
+// The frame around this screen that shows nothing, in mm. Default 4: things disappear for that long while they cross.
+// 0 makes the pictures touch
+[global, bind = typed_gml]
+function pinch_screens_set_bezel(mm : real) : int32;
+
+// One finger (0-9), in pixels, every step. pinch_screens_update does it for you
+[global, bind = typed_gml]
+function pinch_screens_touch(finger : int32, x : real, y : real, down : bool) : int32;
+
+// false: swipes are only the game's, nothing joins. The field stays as it is. Default true
+[global, bind = typed_gml]
+function pinch_screens_set_pinching(on : bool);
+
+// How far apart the two fingers may leave the glass, in ms: 50-2000, default 400
+[global, bind = typed_gml]
+function pinch_screens_set_window(ms : real) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The field
+// ---------------------------------------------------------------------------------------------------------------------
+
+[global, bind = typed_gml, type_hint = `PinchScreensField`]
+function pinch_screens_get_field() : gmval;
+
+// How many screens the field has. 1 = alone
+[global, bind = typed_gml]
+function pinch_screens_get_count() : int32;
+
+// This device runs the game's rules. Alone it is its own host
+[global, bind = typed_gml]
+function pinch_screens_is_host() : bool;
+
+// The host's clock in ms: the same number on every screen at the same moment, within a few ms. Move things by it and they
+// cross the edge in one piece
+[global, bind = typed_gml]
+function pinch_screens_get_time() : real;
+
+// This device goes alone. The others stay together where they still touch
+[global, bind = typed_gml]
+function pinch_screens_leave() : int32;
+
+// Text to the devices of the field: arrives once and in order, as a Message event. device: 0 = all the others. Up to 900
+// bytes. For small news, such as "the ball was hit"; a game with much to tell has a connection of its own
+[global, bind = typed_gml]
+function pinch_screens_send(text : string, device : int32) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// PinchScreensNetwork.Game: your game carries the packets
+// ---------------------------------------------------------------------------------------------------------------------
+
+// callback(packet : string), a few times a second: bring it to every other device of the same room, in any order; lost ones do
+// no harm. Plain letters and digits, up to 1800 of them. In a test (pinch_screens_test_start) the packets of the made-up devices
+// come here too: give every one to pinch_screens_receive
+[global, bind = typed_gml]
+function pinch_screens_set_transport(callback : func);
+
+[global, bind = typed_gml]
+function pinch_screens_clear_transport();
+
+// A packet that came from another device
+[global, bind = typed_gml]
+function pinch_screens_receive(packet : string) : int32;
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Tests without other devices, on any platform
+// ---------------------------------------------------------------------------------------------------------------------
+
+// Starts this device with `count` made-up ones (1-15) in a made-up network, and a clock that only pinch_screens_test_advance moves.
+// All have screens of width x height pixels. pinch_screens_stop ends it
+[global, bind = typed_gml]
+function pinch_screens_test_start(count : int32, width : real, height : real, pixels_per_mm : real) : int32;
+
+// loss: 0-1 of the packets. delay and jitter: ms, one way. clocks: ms that the made-up clocks are apart
+[global, bind = typed_gml]
+function pinch_screens_test_network(loss : real, delay : real, jitter : real, clocks : real) : int32;
+
+// The screen of a made-up device, 1 to count
+[global, bind = typed_gml]
+function pinch_screens_test_screen(index : int32, width : real, height : real, pixels_per_mm : real) : int32;
+
+// A finger on device `index` (0 = this one) goes from x1, y1 to x2, y2 in `ms`, beginning `wait` ms from now
+[global, bind = typed_gml]
+function pinch_screens_test_swipe(index : int32, x1 : real, y1 : real, x2 : real, y2 : real, ms : real, wait : real) : int32;
+
+[global, bind = typed_gml]
+function pinch_screens_test_advance(ms : real) : int32;
+
+// The field as device `index` sees it: it should be everyone's
+[global, bind = typed_gml, type_hint = `PinchScreensField`]
+function pinch_screens_test_get_field(index : int32) : gmval;
+
+// The device number of `index`
+[global, bind = typed_gml]
+function pinch_screens_test_get_device(index : int32) : int32;
+
+[global, bind = typed_gml]
+function pinch_screens_test_get_time(index : int32) : real;
+
+// 0: the device leaves. 1: it is cut off without a word. 2: it can be heard again
+[global, bind = typed_gml]
+function pinch_screens_test_do(index : int32, what : int32) : int32;
+
+[global, bind = typed_gml]
+function pinch_screens_test_send(index : int32, text : string, device : int32) : int32;
+
+// What device `index` was told by pinch_screens_send, one line each
+[global, bind = typed_gml]
+function pinch_screens_test_heard(index : int32) : string;
+
+// Damaged packets: gives this device `count` random ones, and real ones with changes
+[global, bind = typed_gml]
+function pinch_screens_test_noise(count : int32) : int32;
