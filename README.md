@@ -116,6 +116,11 @@ table of five devices that only exist in the test network; **Screen size**; **Te
 
 No third-party code.
 
+## Support
+
+GMPinchScreens is free, also in games that you sell (see the licence). If it helps your game, you can support Kaguva Games
+on Ko-fi: https://ko-fi.com/kaguva. Tips pay for new extensions and test devices. They are never required.
+
 ## Licence
 
 GMPinchScreens: free to use, also in games you sell. Your game's credits must say "Uses GMPinchScreens by Kaguva Games". See [LICENSE](LICENSE).
