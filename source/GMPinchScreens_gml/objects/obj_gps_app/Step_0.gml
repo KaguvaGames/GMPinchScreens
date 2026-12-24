@@ -14,7 +14,7 @@ else if (scene != undefined) scene.step();
 
 if (!autotest && !two)
 {
-    if (mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) < 60)
+    if (!DEMO_HAND && mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) < 60)
         open_page(clamp(device_mouse_x_to_gui(0) div (display_get_gui_width() / array_length(names)), 0, array_length(names) - 1));
     exit;
 }

@@ -1,7 +1,7 @@
 draw_clear(DEMO_BACK);
 if (scene != undefined) scene.draw();
 var _w = display_get_gui_width() / array_length(names);
-for (var _i = 0; _i < array_length(names); _i++)
+for (var _i = 0; _i < array_length(names) && !DEMO_HAND; _i++) // by hand: no tabs, a touch up there must not leave the page
 {
     demo_box(_i * _w + 3, 4, _w - 6, 50, _i == page ? #2f6f8f : #26313d);
     demo_text((_i + 0.5) * _w, 15, names[_i], c_white, 1.6, fa_center);

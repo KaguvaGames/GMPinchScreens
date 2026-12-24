@@ -19,7 +19,7 @@ function gt_start(_two = false)
         ["different screens", gt_sizes], ["GML helpers", gt_helpers], ["a row and a square", gt_square], ["sixteen", gt_sixteen], ["false alarms", gt_false], ["swipes that are none", gt_not_swipes],
         ["who fits best", gt_best], ["two pairs at once", gt_pairs], ["the window", gt_window], ["a bad network", gt_bad_network], ["clocks", gt_clocks], ["host", gt_host], ["leaving", gt_leaving],
         ["cut off", gt_cut], ["pinched again", gt_again], ["can't both be true", gt_crash], ["turned", gt_turned], ["messages", gt_messages], ["messages, bad network", gt_messages_bad],
-        ["the game's connection", gt_transport], ["damaged packets", gt_noise], ["names", gt_names], ["by chance", gt_chance], ["callbacks", gt_callbacks], ["real engine", gt_real], ["real fingers", gt_real_touch], ["after the end", gt_end]);
+        ["the game's connection", gt_transport], ["damaged packets", gt_noise], ["names", gt_names], ["by chance", gt_chance], ["callbacks", gt_callbacks], ["real engine", gt_real], ["real fingers", gt_real_touch], ["join by a button", gt_join_side], ["after the end", gt_end]);
 }
 function gt_wants(_word)
 {
@@ -1000,6 +1000,26 @@ function gt_real_touch()
         gt_same(gt_types(), "SR", "a swipe, and nobody was there");
         gt_same(gt_event(PinchScreensEventType.Swipe).edge, PinchScreensEdge.Right, "edge");
         gt_near(gt_event(PinchScreensEventType.Swipe).position, 360, 2, "position");
+        gt_same(gt_event(PinchScreensEventType.Refused).reason, PinchScreensReason.NoPartner, "reason");
+        return true;
+    };
+}
+
+/// pinch_screens_join_side: a button instead of a swipe is a swipe to the middle of that edge
+function gt_join_side()
+{
+    var _s = global.gt_state.s;
+    gt_listen();
+    _s.from = current_time;
+    gt_code(pinch_screens_join_side(PinchScreensEdge.Left, 1280, 720), PinchScreensError.Ok, "join left");
+    gt_same(pinch_screens_join_side(7, 1280, 720), PinchScreensError.InvalidArgument, "edge 7"); // a GML helper: no error text of the extension
+    return function()
+    {
+        var _s = global.gt_state.s;
+        if (current_time - _s.from < 1400) return false;
+        gt_same(gt_types(), "SR", "a swipe, and nobody was there");
+        gt_same(gt_event(PinchScreensEventType.Swipe).edge, PinchScreensEdge.Left, "edge");
+        gt_near(gt_event(PinchScreensEventType.Swipe).position, 360, 2, "the middle of the edge");
         gt_same(gt_event(PinchScreensEventType.Refused).reason, PinchScreensReason.NoPartner, "reason");
         return true;
     };

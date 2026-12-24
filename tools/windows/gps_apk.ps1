@@ -1,4 +1,4 @@
-param([string]$Out = "D:\gmpinchscreens_build\android", [switch]$Autotest)
+param([string]$Out = "D:\gmpinchscreens_build\android", [switch]$Autotest, [switch]$Hand)
 # Builds the GMPinchScreens demo APK on this laptop, from a COPY of the project (never the repo folder).
 #   powershell -ExecutionPolicy Bypass -File tools\windows\gps_apk.ps1
 # -Autotest: it tests itself and writes to logcat.
@@ -32,6 +32,11 @@ foreach ($l in 'arm64-v8a', 'x86_64') {
 $opt = "$src\options\android\options_android.yy"
 [IO.File]::WriteAllText($opt, [IO.File]::ReadAllText($opt).Replace('"option_android_arch_x86_64":false', '"option_android_arch_x86_64":true'))
 $kind = 'demo'
+if ($Hand) { # by hand on two real devices: the Comet page logs, pings and writes a result
+    $kind = 'hand'
+    $s = "$src\scripts\scr_gps_demo\scr_gps_demo.gml"
+    [IO.File]::WriteAllText($s, [IO.File]::ReadAllText($s).Replace('DEMO_HAND false', 'DEMO_HAND true'))
+}
 if ($Autotest) {
     $kind = 'autotest'
     $s = "$src\scripts\scr_gps_demo\scr_gps_demo.gml"

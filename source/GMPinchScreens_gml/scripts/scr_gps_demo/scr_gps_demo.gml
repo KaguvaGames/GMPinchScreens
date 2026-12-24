@@ -2,6 +2,7 @@
 
 #macro DEMO_AUTOTEST false // the build scripts turn it on for phones, which have no environment variables
 #macro Autotest:DEMO_AUTOTEST true
+#macro DEMO_HAND false // by hand on two real devices (the build scripts turn it on): the Comet page logs, pings and gives a result
 #macro DEMO_BACK #101821
 #macro DEMO_TEXT #dce6f0
 #macro DEMO_SOFT #8fa3b8
@@ -179,23 +180,76 @@ function DemoComet(_test) constructor
     web = os_browser != browser_not_a_browser;
     error = pinch_screens_start("gmpinchscreens demo", os_type == os_android ? "Android" : (os_type == os_ios ? "iPhone" : "Computer"), web ? PinchScreensNetwork.Game : (_test ? PinchScreensNetwork.ThisComputer : PinchScreensNetwork.Local));
     if (error != PinchScreensError.Ok) note = pinch_screens_last_error();
-    static say = function(_text) { note = _text; note_time = 180; };
+    // by hand (DEMO_HAND): every event in the log, a ping every 2 s, and a result: together 20 s with 5 pings heard from the other
+    hand = DEMO_HAND && !_test;
+    if (hand) pinch_screens_set_window(2000); // two people never swipe within the default 0.4 s of each other
+    hand_since = current_time;
+    hand_joined = -1;
+    hand_pings = 0;
+    hand_sent = 0;
+    hand_result = "";
+    hand_found = "";
+    hand_found_at = -1;
+    hand_swipes = 0;
+    // every finger as the game sees it (not the extension): its trail on the screen, and on lift what it was and why it was no swipe
+    hand_fingers = array_create(5, undefined);
+    hand_trails = [];      // [points, lifted at] to draw for a moment
+    hand_lift = undefined; // the last lift, waiting a moment for the extension's Swipe
+    hand_msg = "";
+    hand_msg_good = true;
+    hand_msg_at = -10000;
+    hand_swiped_at = -10000;
+    hand_pressed = -1;
+    hand_pressed_at = -10000;
+    static hand_button = function(_b, _w) { return _b == 0 ? [40, 170, 360, 440] : [_w - 360, 170, _w - 40, 440]; }; // left, top, right, bottom
+    static hand_edge = function(_edge) { return _edge == 0 ? "right" : (_edge == 1 ? "top" : (_edge == 2 ? "left" : "bottom")); };
+    static hand_reason = function(_r)
+    {
+        switch (_r)
+        {
+            case PinchScreensReason.NoPartner: return "no swipe of the other phone at that moment (NoPartner)";
+            case PinchScreensReason.NotAlike: return "the two swipes don't match in time, speed or place (NotAlike)";
+            case PinchScreensReason.Ambiguous: return "more than one phone could fit (Ambiguous)";
+            case PinchScreensReason.NoAnswer: return "the other phone didn't answer in time (NoAnswer)";
+        }
+        return $"reason {_r}";
+    };
+    static hand_log = function(_text) { if (hand) show_debug_message($"GPS: {round((current_time - hand_since) / 1000)} s: {_text}"); };
+    hand_log($"by hand, {os_type == os_ios ? "iPhone" : (os_type == os_android ? "Android" : "a computer")}, start: {error == PinchScreensError.Ok ? "ok" : pinch_screens_last_error()}");
+    static say = function(_text) { note = _text; note_time = 180; hand_log(_text); };
     pinch_screens_set_callback(function(_e)
     {
         switch (_e.type)
         {
-            case PinchScreensEventType.DeviceFound: say($"{_e.text} is near"); break;
-            case PinchScreensEventType.Swipe: flash = { edge: _e.edge, position: _e.position, life: 1 }; break;
+            case PinchScreensEventType.DeviceFound:
+                hand_found = _e.text;
+                if (hand_found_at < 0) hand_found_at = current_time; // the 6 minutes start here
+                say($"{_e.text} is near");
+                break;
+            case PinchScreensEventType.DeviceLost: hand_log($"{_e.text} lost"); break;
+            case PinchScreensEventType.Swipe:
+                flash = { edge: _e.edge, position: _e.position, life: 1 };
+                hand_swipes++;
+                hand_swiped_at = current_time;
+                if (current_time - hand_pressed_at > 300) hand_tell("Swipe seen: waiting for the other phone...", true);
+                hand_log($"swipe {hand_swipes} off the {hand_edge(_e.edge)} edge at {round(_e.position)} px, shared clock {pinch_screens_get_time()} ms");
+                break;
             case PinchScreensEventType.Joined:
                 say($"Together with {_e.text}");
+                hand_joined = current_time;
+                hand_pings = 0;
+                hand_log($"host {pinch_screens_is_host() ? "this one" : "the other"}");
                 comet.version = -1; // the host tells it all again
                 break;
-            case PinchScreensEventType.Parted: say($"{_e.text} left"); break;
+            case PinchScreensEventType.Parted: hand_joined = -1; say($"{_e.text} left"); break;
             case PinchScreensEventType.Refused:
                 if (_e.reason == PinchScreensReason.Ambiguous) say("One pair at a time, please");
                 else if (_e.reason != PinchScreensReason.NoPartner) say("Almost: both fingers at the same time and speed");
+                hand_tell(_e.reason == PinchScreensReason.NoPartner ? "Nothing from the other phone at that moment: tap both arrows within 2 s" : (_e.reason == PinchScreensReason.NotAlike ? "The two swipes were too different: same moment, same speed, toward each other" : (_e.reason == PinchScreensReason.NoAnswer ? "The other phone didn't answer: try again" : "Try again, one pair of phones at a time")), false);
+                hand_log($"pinch compared and refused: {hand_reason(_e.reason)}{is_string(_e.text) && _e.text != "" ? ", " + _e.text : ""}");
                 break;
             case PinchScreensEventType.Message:
+                if (string_char_at(_e.text, 1) == "P") { hand_pings++; break; }
                 if (string_char_at(_e.text, 1) == "T")
                 {
                     var _d = json_parse(string_delete(_e.text, 1, 1));
@@ -210,15 +264,101 @@ function DemoComet(_test) constructor
         pinch_screens_update();
         note_time = max(0, note_time - 1);
         if (flash != undefined) { flash.life -= 0.03; if (flash.life <= 0) flash = undefined; }
+        if (hand) hand_touches();
+        // the easy join: an arrow button for the edge that touches the other phone, pressed on both (released: no finger is down then)
+        if (hand && hand_found != "" && hand_joined < 0 && hand_result == "" && mouse_check_button_released(mb_left))
+        {
+            var _bw = display_get_gui_width(), _mx = device_mouse_x_to_gui(0), _my = device_mouse_y_to_gui(0);
+            for (var _b = 0; _b < 2; _b++)
+            {
+                var _r = hand_button(_b, _bw);
+                if (_mx < _r[0] || _mx > _r[2] || _my < _r[1] || _my > _r[3]) continue;
+                var _edge = _b == 0 ? PinchScreensEdge.Left : PinchScreensEdge.Right;
+                hand_pressed = _b;
+                hand_lift = undefined; // the tap on the button is no failed swipe
+                hand_pressed_at = current_time;
+                hand_log($"button {_b == 0 ? "left" : "right"} pressed: {pinch_screens_join_side(_edge)}");
+                hand_tell(_b == 0 ? "<- pressed: now -> on the other phone, at once" : "-> pressed: now <- on the other phone, at once", true);
+            }
+        }
+        if (hand && hand_result == "")
+        {
+            if (pinch_screens_get_count() > 1 && current_time - hand_sent > 2000) { hand_sent = current_time; pinch_screens_send("P", 0); }
+            var _hf = pinch_screens_field();
+            if (hand_joined >= 0 && !variable_struct_exists(self, "hand_told") && is_array(_hf.screens) && array_length(_hf.screens) > 1 && is_numeric(_hf.width))
+            {
+                hand_told = true;
+                hand_log($"field {round(_hf.width)} x {round(_hf.height)} mm, {array_length(_hf.screens)} screens");
+            }
+            if (hand_joined >= 0 && current_time - hand_joined > 20000 && hand_pings >= 5) hand_end("PASS", $"together {round((current_time - hand_joined) / 1000)} s, {hand_pings} pings heard");
+            else if ((hand_found_at >= 0 && current_time - hand_found_at > 360000) || current_time - hand_since > 600000) hand_end("FAIL", hand_joined >= 0 ? $"together, but only {hand_pings} pings heard" : (hand_found != "" ? $"found {hand_found}, never joined ({hand_swipes} swipes seen here)" : "never found the other device"));
+        }
         if (error != PinchScreensError.Ok) return;
         var _f = pinch_screens_field(), _time = pinch_screens_get_time();
         if (pinch_screens_is_host()) comet.run(_f, _time);
-        if (mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) >= 60)
+        if (mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) >= 60 && (!hand || hand_joined >= 0))
         {
             var _p = pinch_screens_to_field(device_mouse_x_to_gui(0), device_mouse_y_to_gui(0));
             if (pinch_screens_is_host()) comet.push(_p.x, _p.y, _time);
             else pinch_screens_send($"T[{_p.x},{_p.y}]", _f.host);
         }
+    };
+    static hand_tell = function(_text, _good) { hand_msg = _text; hand_msg_good = _good; hand_msg_at = current_time; };
+    // the fingers, read straight from GameMaker: device 0 to 4 in GUI pixels
+    static hand_touches = function()
+    {
+        var _ppm = max(0.1, pinch_screens_get_screen().pixels_per_mm), _gw = display_get_gui_width(), _gh = display_get_gui_height(), _others = 0;
+        for (var _i = 0; _i < 5; _i++) if (device_mouse_check_button(_i, mb_left)) _others++;
+        for (var _i = 0; _i < 5; _i++)
+        {
+            var _down = device_mouse_check_button(_i, mb_left), _x = device_mouse_x_to_gui(_i), _y = device_mouse_y_to_gui(_i), _f = hand_fingers[_i];
+            if (_down)
+            {
+                if (_f == undefined) { _f = { pts: [], moved: current_time, crowd: 1 }; hand_fingers[_i] = _f; }
+                var _n = array_length(_f.pts);
+                if (_n == 0 || abs(_x - _f.pts[_n - 1][0]) + abs(_y - _f.pts[_n - 1][1]) > 0.5) { array_push(_f.pts, [_x, _y, current_time]); _f.moved = current_time; }
+                _f.crowd = max(_f.crowd, _others);
+                continue;
+            }
+            if (_f == undefined) continue;
+            hand_fingers[_i] = undefined;
+            var _p = _f.pts, _n = array_length(_p);
+            if (_n < 1) continue;
+            array_push(hand_trails, [_p, current_time]);
+            // the straight piece at the end, as the extension measures it (gps_node.cpp lift), roughly
+            var _e = _p[_n - 1], _b = _p[0];
+            for (var _k = _n - 1; _k > 0; _k--) if (_e[2] - _p[_k - 1][2] > 600) { _b = _p[_k]; break; }
+            var _dx = (_e[0] - _b[0]) / _ppm, _dy = (_e[1] - _b[1]) / _ppm, _flat = abs(_dx) > abs(_dy), _len = _flat ? abs(_dx) : abs(_dy), _side = _flat ? abs(_dy) : abs(_dx);
+            var _ms = max(1, _e[2] - _b[2]), _speed = _len / _ms * 1000, _rest = current_time - _f.moved;
+            var _edge = _flat ? (_dx > 0 ? "right" : "left") : (_dy > 0 ? "bottom" : "top");
+            var _to_edge = (_flat ? (_dx > 0 ? _gw - _e[0] : _e[0]) : (_dy > 0 ? _gh - _e[1] : _e[1])) / _ppm;
+            var _size = (_flat ? _gw : _gh) / _ppm;
+            var _why = _f.crowd > 1 ? "another finger was on this screen too: only one finger per phone"
+                : (_n < 2 || _len < 8 ? $"slide your finger from the middle all the way off this edge (you moved {round(_len)} mm)"
+                : (_rest > 100 && _to_edge > 5 ? "the finger stopped before it left: keep moving off the edge"
+                : (_to_edge > min(25, _size * 0.4) ? $"keep going: slide all the way off the edge (you stopped {round(max(0, _to_edge))} mm before it)"
+                : (_side > _len * 0.6 ? "not straight: swipe straight toward the other phone"
+                : (_speed < 40 ? "too slow: a quick swipe" : "")))));
+            hand_log($"finger {_i}: {round(_len)} mm toward the {_edge} edge in {_ms} ms ({round(_speed)} mm/s), {round(_side)} mm sideways, ended {round(max(0, _to_edge))} mm from it, still {_rest} ms before lifting, {_f.crowd} fingers on the screen, {_n} points; {_why == "" ? "looks like a swipe" : "no swipe: " + _why}");
+            hand_lift = { at: current_time, why: _why };
+        }
+        // no Swipe from the extension within 0.4 s: say why
+        if (hand_lift != undefined && hand_swiped_at >= hand_lift.at - 100) hand_lift = undefined; // the extension took it (its event may come first)
+        else if (hand_lift != undefined && current_time - hand_lift.at > 400)
+        {
+            if (hand_lift.why != "") hand_tell(string_upper(string_char_at(hand_lift.why, 1)) + string_delete(hand_lift.why, 1, 1), false);
+            else { hand_tell("The game didn't take that as a swipe: try a quick straight swipe off the edge", false); hand_log("the extension took no swipe, though the game's own check found one"); }
+            hand_lift = undefined;
+        }
+    };
+    static hand_end = function(_result, _why)
+    {
+        hand_result = _result;
+        hand_log($"{_why}");
+        show_debug_message($"GPS: by hand RESULT={_result}");
+        var _fl = file_text_open_write("gmpinchscreens_hand_log.txt");
+        file_text_write_string(_fl, $"by hand: {_why}\nRESULT={_result}\n");
+        file_text_close(_fl);
     };
     static draw = function()
     {
@@ -240,6 +380,50 @@ function DemoComet(_test) constructor
         demo_text(_w / 2, 70, note_time > 0 || error != PinchScreensError.Ok ? note : (array_length(_f.screens) < 2 ? (web ? "In a browser your game's own connection finds the others. This one plays alone" : "Lay two phones side by side. A finger on each: swipe both to the edge between them") : $"{comet.stars} stars. Tap beside the comet to push it"),
             DEMO_SOFT, 1.3, fa_center);
         demo_text(_w / 2, 680, $"{array_length(_f.screens)} of {array_length(pinch_screens_get_devices()) + 1} screens here", DEMO_SOFT, 1.2, fa_center);
+        if (hand)
+        {
+            var _big = hand_result == "PASS" ? "It works: one playfield. Thank you!" : (hand_result == "FAIL" ? "Time is up" : (hand_joined >= 0 ? $"Together! Keep them side by side ({max(0, 20 - (current_time - hand_joined) div 1000)} s), tap to push the comet"
+                     : (hand_found != "" ? "Left phone: tap ->   Right phone: tap <-   (both within 2 s)" : "Looking for the other phone on this Wi-Fi...")));
+            demo_box(40, 540, _w - 80, 120, hand_joined >= 0 || hand_result == "PASS" ? #2e6b4a : #18324a);
+            var _sc = min(1.8, (_w - 120) / max(1, string_width(_big))); // one line, as big as fits
+            demo_text(_w / 2, 600 - string_height(_big) * _sc / 2, _big, c_white, _sc, fa_center);
+            if (hand_found != "" && hand_joined < 0 && hand_result == "")
+            {
+                // two big arrow buttons: the one toward the other phone
+                for (var _b = 0; _b < 2; _b++)
+                {
+                    var _r = hand_button(_b, _w), _lit = hand_pressed == _b && current_time - hand_pressed_at < 2000;
+                    demo_box(_r[0], _r[1], _r[2] - _r[0], _r[3] - _r[1], _lit ? #2e8b57 : #2f6f8f);
+                    var _cx = (_r[0] + _r[2]) / 2, _cy = (_r[1] + _r[3]) / 2, _d = _b == 0 ? -1 : 1;
+                    draw_set_color(c_white);
+                    draw_triangle(_cx + _d * 110, _cy, _cx + _d * 10, _cy - 80, _cx + _d * 10, _cy + 80, false);
+                    draw_rectangle(min(_cx + _d * 10, _cx - _d * 100), _cy - 30, max(_cx + _d * 10, _cx - _d * 100), _cy + 30, false);
+                }
+                demo_text(_w / 2, 300, "tap the arrow that points to the other phone", DEMO_HOT, 1.6, fa_center);
+                demo_text(_w / 2, 345, "(or slide a finger off the touching edge)", DEMO_SOFT, 1.2, fa_center);
+            }
+            // where the fingers went: a trail that fades in 1.5 s
+            for (var _i = array_length(hand_trails) - 1; _i >= 0; _i--) if (current_time - hand_trails[_i][1] > 1500) array_delete(hand_trails, _i, 1);
+            var _all = [];
+            for (var _i = 0; _i < array_length(hand_trails); _i++) array_push(_all, [hand_trails[_i][0], 1 - (current_time - hand_trails[_i][1]) / 1500]);
+            for (var _i = 0; _i < 5; _i++) if (hand_fingers[_i] != undefined) array_push(_all, [hand_fingers[_i].pts, 1]);
+            for (var _i = 0; _i < array_length(_all); _i++)
+            {
+                var _pts = _all[_i][0];
+                draw_set_alpha(_all[_i][1]);
+                draw_set_color(c_white);
+                for (var _k = 1; _k < array_length(_pts); _k++) draw_line_width(_pts[_k - 1][0], _pts[_k - 1][1], _pts[_k][0], _pts[_k][1], 18);
+                if (array_length(_pts) > 0) draw_circle(_pts[array_length(_pts) - 1][0], _pts[array_length(_pts) - 1][1], 22, false);
+            }
+            draw_set_alpha(1);
+            draw_set_color(c_white);
+            if (current_time - hand_msg_at < 4000 && hand_result == "")
+            {
+                demo_box(40, 455, _w - 80, 70, hand_msg_good ? #2e6b4a : #6b3a2e);
+                var _ms2 = min(1.6, (_w - 120) / max(1, string_width(hand_msg)));
+                demo_text(_w / 2, 490 - string_height(hand_msg) * _ms2 / 2, hand_msg, c_white, _ms2, fa_center);
+            }
+        }
     };
     static clean = function()
     {

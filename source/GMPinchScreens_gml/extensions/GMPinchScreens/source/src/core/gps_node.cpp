@@ -167,7 +167,7 @@ void Node::lift(Finger& f, double now) {
     if (!pinching || !f.alone || s.size() < 2) return;
     size_t e = s.size() - 1;
     while (e > 0 && std::hypot(s[e].x - s[e - 1].x, s[e].y - s[e - 1].y) < 0.1) --e; // the last move
-    if (e == 0 || now - s[e].t > 100) return;                                          // it rested before it left
+    if (e == 0) return;
     size_t back = e;
     while (back > 0 && s[e].t - s[back - 1].t <= 120) --back;
     if (back == e) --back; // a slow frame
@@ -182,6 +182,10 @@ void Node::lift(Finger& f, double now) {
     const double length = along(s[e]) - along(s[b]), side = across(s[e]) - across(s[b]), time = std::max(s[e].t - s[b].t, 1.0), speed = length / time * 1000;
     const double size = flat ? me_.w : me_.h, wide = flat ? me_.h : me_.w;
     const double left = sign > 0 ? size - along(s[e]) : -along(s[e]); // mm to the edge
+    // A finger that slid off the glass onto the bezel stays pinned at the edge until it lifts: there the pause doesn't count,
+    // and the swipe's moment is when it reached the edge. Anywhere else a finger that rested before it left is no swipe
+    const bool at_edge = left <= 5;
+    if (!at_edge && now - s[e].t > 100) return;
     if (length < 8 || std::fabs(side) > length * 0.6 || speed < 40 || left > std::min(25.0, size * 0.4)) return;
 
     Swipe w;
@@ -190,7 +194,7 @@ void Node::lift(Finger& f, double now) {
     w.pos = static_cast<float>(std::clamp(across(s[e]) + side / length * std::max(0.0, left), 0.0, wide));
     w.speed = static_cast<float>(std::min(speed, 1e5));
     w.start = s[b].t;
-    w.end = now;
+    w.end = at_edge ? s[e].t : now;
     w.order = order();
     swipe_ = w;
     waiting_ = true;
@@ -219,7 +223,8 @@ void Node::decide(double now) {
         const double start = p.swipe.start - p.offset, end = p.swipe.end - p.offset, apart = std::fabs(end - swipe_.end), room = std::min(p.rtt / 2, 100.0);
         if (apart > window * 2 + room) continue;
         const double times = std::max(p.swipe.speed, swipe_.speed) / std::max(1e-3f, std::min(p.swipe.speed, swipe_.speed));
-        const bool together = std::max(start, swipe_.start) <= std::min(end, swipe_.end) + 150 + room;
+        // a longer window (people by hand) also lets the two slides overlap less; at the default 400 ms nothing changes
+        const bool together = std::max(start, swipe_.start) <= std::min(end, swipe_.end) + 150 + room + std::max(0.0, window - 400);
         if (apart > window + room || times > kAlike || !together) { near_miss = true; continue; }
         const double score = apart / window + std::log(times) / std::log(kAlike) * 0.5;
         if (score < best) { second = best; best = score; who = &p; }

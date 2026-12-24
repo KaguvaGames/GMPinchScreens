@@ -3,25 +3,31 @@
 Lay two phones side by side, put a finger on each, pinch them together across the edge: the two screens become **one big
 playfield** for a GameMaker game. A third and a fourth join the same way, up to sixteen. Functions start with **`pinch_screens_`**.
 
-## State (2026-12-13)
+## State (2026-12-24)
 
 | Platform | Autotest (made-up devices) | Two real windows join, compare and talk |
 |---|---|---|
-| Windows | 525 of 525 | yes |
-| macOS | 525 of 525 | yes; also over the `Game` connection, 3 runs of 3 |
-| Linux (a slow virtual machine) | 525 of 525 | yes, in all three ways: this computer, the `Game` connection, and the real search (broadcast) over a closed two-computer network. The time limits are not always met, see below |
-| Browser (Edge) | 526 of 526 | no local network in browsers: `NotSupported`; the `Game` connection passes its test |
-| Android 15 emulator | 525 of 525 | no |
-| iOS simulator | 525 of 525 | no |
-| iPhone | the app is built (iOS 15), **not run yet** | |
+| Windows | 531 of 531 | yes |
+| macOS | 531 of 531 | yes; also over the `Game` connection, 3 runs of 3 |
+| Linux (a slow virtual machine) | 525 of 525 before the 2026-12-24 changes (rebuilt, not run again) | yes, in all three ways: this computer, the `Game` connection, and the real search (broadcast) over a closed two-computer network. The time limits are not always met, see below |
+| Browser (Edge) | 532 of 532 | no local network in browsers: `NotSupported`; the `Game` connection passes its test |
+| Android 15 emulator | 525 of 525 before the 2026-12-24 changes | no |
+| iOS simulator | 525 of 525 before the 2026-12-24 changes | no |
+| iPhone 13 + Pixel 9 | | **joined by the arrow buttons** (`pinch_screens_join_side`) over the home Wi-Fi: field 294 x 65 mm, 20 s together, 10 messages each way, on both (2026-12-24) |
 
 Messages and the `Game` connection are read once a frame, so a game that runs slowly also hears late. At 60 frames a second the last of 50 messages
 sent at once takes about 0.05 s on the extension's own network and 0.25 s over the `Game` connection. The Linux test machine shows two windows at 8 to
 16 frames a second, with stops of up to 0.8 s: there the last message took up to 3.5 s over the `Game` connection. In its last three rounds every window
 joined and every message arrived in order, but the test's time limits were met in 3 of 3 (this computer), 1 of 3 (`Game`) and 2 of 3 (closed network).
 
-The checksum of 40 rounds of pinches by chance is the same on every platform. **No two real phones were tried yet:** real thumbs, real Wi-Fi, the
-iPhone's search of its network and the sizes of real screens are open. [TESTING.md](TESTING.md) has the list.
+The checksum of 40 rounds of pinches by chance is the same on every platform.
+
+**Real phones (2026-12-24):** an iPhone 13 and a Pixel 9 found each other on the home Wi-Fi within 1 to 27 s (the iPhone asks each address
+itself) and joined with the **arrow buttons**. The **finger swipe has not joined two real phones yet.** The first tries taught two things, both
+now in the engine: a finger that slides off the glass stays pinned at the edge until it lifts, so a rest there no longer cancels the swipe and
+its moment is when it reached the edge; and two people swipe up to a second or more apart, so give them a longer window
+(`pinch_screens_set_window`, up to 2000 ms; the demo's by-hand mode uses 2000). People also need to be shown the move: they tap near the edge
+unless an animation shows a finger sliding off it. [TESTING.md](TESTING.md) has the list.
 
 ## Quick start
 
@@ -78,8 +84,13 @@ Small news go with `pinch_screens_send(text, 0)`: they arrive once and in order,
 | Two pairs a third of a second apart | both join, rightly |
 | Taps, slow dragging, diagonal swipes, swipes that end far from the edge, two fingers on one screen | nothing at all |
 
-`pinch_screens_set_window(ms)` changes how far apart the two fingers may be (400 ms). `pinch_screens_set_pinching(false)` while the game itself
-needs swipes to the edge.
+`pinch_screens_set_window(ms)` changes how far apart the two fingers may be (400 ms; for people by hand 1500 to 2000 works better).
+`pinch_screens_set_pinching(false)` while the game itself needs swipes to the edge.
+
+**The easy join: buttons.** `pinch_screens_join_side(edge)` does what a swipe off that edge would do, from the middle of it: show an arrow
+button on each side, and when the player on the left phone presses → and the one on the right phone presses ← within the window, the two join
+side by side, centred on each other. Call it when the button is released (no finger down). It is GML only (an instant swipe through finger 9),
+so it works wherever the swipe does.
 
 ## Good to know
 
@@ -106,6 +117,8 @@ The GML part (`GMPinchScreens_tools`) is yours to change.
 
 `source/GMPinchScreens_gml`: **Comet** flies across all the phones and collects stars, a tap pushes it; **Made-up phones** shows the same on a
 table of five devices that only exist in the test network; **Screen size**; **Tests**. [TESTING.md](TESTING.md) says how to try it with two phones.
+With `DEMO_HAND` on (`tools/windows/gps_apk.ps1 -Hand`; for iOS set the macro in a copy) the Comet page is a by-hand test for two phones: no tabs,
+arrow buttons once the other phone is found, a trail and a plain reason for every finger, everything in the log, and a result after 20 s together.
 
 ## Building
 

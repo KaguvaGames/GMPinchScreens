@@ -30,6 +30,29 @@ function pinch_screens_update()
     }
     _s.field = pinch_screens_get_field();
 }
+/// The easy join, without a swipe: the player presses a button for the edge that touches the other device (on the left phone
+/// the right edge, on the right phone the left edge), on both within the pinch window (pinch_screens_set_window). The two
+/// devices are then joined side by side, centred on each other. It is an instant straight swipe from the middle of the
+/// screen to that edge, made with finger 9 (GameMaker's own fingers are 0 to 4), so it is matched like any swipe.
+/// Call it when no finger is down, e.g. when the button is released. _w, _h: the GUI size given to pinch_screens_update
+function pinch_screens_join_side(_edge, _w = display_get_gui_width(), _h = display_get_gui_height())
+{
+    var _x0 = _w / 2, _y0 = _h / 2, _x1 = _x0, _y1 = _y0;
+    switch (_edge)
+    {
+        case PinchScreensEdge.Right: _x1 = _w; break;
+        case PinchScreensEdge.Left: _x1 = 0; break;
+        case PinchScreensEdge.Top: _y1 = 0; break;
+        case PinchScreensEdge.Bottom: _y1 = _h; break;
+        default: return PinchScreensError.InvalidArgument;
+    }
+    for (var _i = 0; _i <= 8; _i++)
+    {
+        var _r = pinch_screens_touch(9, lerp(_x0, _x1, _i / 8), lerp(_y0, _y1, _i / 8), true);
+        if (_r != PinchScreensError.Ok) return _r;
+    }
+    return pinch_screens_touch(9, _x1, _y1, false);
+}
 /// What pinch_screens_update read: the PinchScreensField, without asking again
 function pinch_screens_field() { return __pinch_screens_state().field; }
 /// This device's PinchScreensScreen in it, or undefined
