@@ -9,10 +9,10 @@ playfield** for a GameMaker game. A third and a fourth join the same way, up to 
 |---|---|---|
 | Windows | 531 of 531 | yes |
 | macOS | 531 of 531 | yes; also over the `Game` connection, 3 runs of 3 |
-| Linux (a slow virtual machine) | 525 of 525 before the 2026-12-24 changes (rebuilt, not run again) | yes, in all three ways: this computer, the `Game` connection, and the real search (broadcast) over a closed two-computer network. The time limits are not always met, see below |
+| Linux (a slow virtual machine) | 531 of 531 | yes, in all three ways: this computer, the `Game` connection, and the real search (broadcast) over a closed two-computer network. The time limits are not always met, see below |
 | Browser (Edge) | 532 of 532 | no local network in browsers: `NotSupported`; the `Game` connection passes its test |
-| Android 15 emulator | 525 of 525 before the 2026-12-24 changes | no |
-| iOS simulator | 525 of 525 before the 2026-12-24 changes | no |
+| Android 15 emulator | 531 of 531 | no |
+| iOS simulator | 531 of 531 | no |
 | iPhone 13 + Pixel 9 | | **joined by the arrow buttons** (`pinch_screens_join_side`) over the home Wi-Fi: field 294 x 65 mm, 20 s together, 10 messages each way, on both (2026-12-24) |
 
 Messages and the `Game` connection are read once a frame, so a game that runs slowly also hears late. At 60 frames a second the last of 50 messages
