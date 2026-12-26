@@ -1,7 +1,21 @@
 # GMPinchScreens
 
 Lay two phones side by side, put a finger on each, pinch them together across the edge: the two screens become **one big
-playfield** for a GameMaker game. A third and a fourth join the same way, up to sixteen. Functions start with **`pinch_screens_`**.
+playfield** for a GameMaker game. A third and a fourth join the same way, up to sixteen.
+On real phones only joining with the arrow buttons has worked so far, see below. Functions start with **`pinch_screens_`**.
+
+## When to use it
+
+**A good choice for:**
+
+- Toys and party games where phones on a table become one big picture, up to sixteen of them.
+- Things that keep their real size in millimetres while they cross from one phone to the next.
+
+**Better with something else:**
+
+- Normal multiplayer where each phone shows its own view: GameMaker's network functions are enough.
+- Joining only by swiping: no two real phones have joined that way yet, so show the arrow buttons, which worked.
+- Web games: browsers can't find phones on the Wi-Fi, so your game must bring its own connection.
 
 ## State (2026-12-24)
 
