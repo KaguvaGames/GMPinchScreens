@@ -42,7 +42,7 @@ pinch_screens_set_transport(function(_packet)
 });
 ```
 
-**UnifiedNet:** a game there owns its messages. Add one action to the game's enum; the client's transport callback sends the text with it, the server
+**Your own client and server:** add one kind of message to your game. The client's transport callback sends the text with it, the server
 passes it to the other clients of the room as it is, and the client gives what arrives to `pinch_screens_receive`. The unreliable channel is the right one.
 
 A server that answers slowly does no harm up to about half a second there and back: the clocks are compared, and the wait for the other finger

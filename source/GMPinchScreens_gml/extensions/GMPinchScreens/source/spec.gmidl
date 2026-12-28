@@ -8,7 +8,7 @@ module GMPinchScreens;
 // comes on both. Then pinch_screens_get_field() says where each screen lies, in millimetres, and
 // pinch_screens_draw_begin() / _end() draw in those millimetres: the same drawing code on every phone makes one picture.
 //
-// The devices find each other over the local network, or over a connection your game has already (UnifiedNet, GMNet, a relay...):
+// The devices find each other over the local network, or over a connection your game has already (your own server, a relay...):
 // PinchScreensNetwork.Game, pinch_screens_set_transport and pinch_screens_receive.
 //
 // Functions that change something return a PinchScreensError at once (Ok = 0); pinch_screens_last_error() has the words.
