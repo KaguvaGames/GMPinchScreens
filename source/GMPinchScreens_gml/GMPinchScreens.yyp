@@ -33,6 +33,7 @@
     {"id":{"name":"GMPinchScreens_tools","path":"scripts/GMPinchScreens_tools/GMPinchScreens_tools.yy",},},
     {"id":{"name":"scr_gps_demo","path":"scripts/scr_gps_demo/scr_gps_demo.yy",},},
     {"id":{"name":"scr_gps_tests","path":"scripts/scr_gps_tests/scr_gps_tests.yy",},},
+    {"id":{"name":"shd_gps_table","path":"shaders/shd_gps_table/shd_gps_table.yy",},},
     {"id":{"name":"obj_gps_app","path":"objects/obj_gps_app/obj_gps_app.yy",},},
     {"id":{"name":"rm_gps_demo","path":"rooms/rm_gps_demo/rm_gps_demo.yy",},},
   ],

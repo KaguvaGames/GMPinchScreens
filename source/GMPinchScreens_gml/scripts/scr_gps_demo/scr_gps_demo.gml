@@ -434,67 +434,271 @@ function DemoComet(_test) constructor
 
 // ------------------------------------------------------------------------------------------------ page: made-up phones
 
-/// Without any other phone: four made-up ones on a table, pinched together one after the other. What you see is the whole field
-function DemoTable() constructor
+/// Without any other phone: four made-up ones and a tablet on a table, pinched together one after the other by the real engine.
+/// Every device is a window into the same sea, and the whale is too large for any one of them. shd_gps_table draws it.
+/// _from: begin at this second of the story. _film: no texts, twice the pixels
+function DemoTable(_from = 0, _film = false) constructor
 {
-    comet = new Comet(function(_text) { });
-    frames = 0;
-    turn = 0;
-    pinch_screens_test_start(4, 1400, 650, 10);
-    pinch_screens_test_screen(2, 2000, 1500, 10);
-    pinch_screens_test_advance(1500);
-    static clean = function() { pinch_screens_stop(); };
-    static swipe = function(_i, _edge, _part)
+    film = _film;
+    clock = 0;
+    joins = 0;                                  // how many pinches have begun
+    join_times = [3.2, 6, 8.6, 11];
+    // which finger goes where: device, edge, how far along it, and the same for the other
+    pairs = [[0, PinchScreensEdge.Right, 0.5, 1, PinchScreensEdge.Left, 0.4], [1, PinchScreensEdge.Bottom, 0.5, 2, PinchScreensEdge.Top, 0.5],
+             [0, PinchScreensEdge.Bottom, 0.3, 3, PinchScreensEdge.Left, 0.5], [2, PinchScreensEdge.Right, 0.3, 4, PinchScreensEdge.Bottom, 0.5]];
+    apart = [[0, 0, 0], [48, -26, 0.13], [26, 62, -0.09], [-62, 46, 0.3], [76, -6, -0.22]];     // how the devices lie at first: x, y, turned
+    together = [0, 0, 0, 0, 0];                 // 0: alone, 1: a part of the field
+    flash = [0, 0, 0, 0, 0];
+    rings = [[0, 0, 9, 0], [0, 0, 9, 0], [0, 0, 9, 0], [0, 0, 9, 0]];
+    ring_next = 0;
+    drops = [];
+    glide_from = 11.6;
+    jump_from = 21.4;
+    wet = false;
+    size = undefined;                           // width and height of the field, when all have joined
+    surface = -1;
+    view = undefined;
+    // the camera: second, eye, what it looks at, lens
+    path = [[0, 30, 330, 330, 40, 25, 0, 0.42], [3.4, -10, 235, 300, -5, -40, 0, 0.36], [6.6, 70, 255, 300, 45, 5, 0, 0.38], [11.5, 40, 240, 350, 25, 5, 0, 0.38], [15, 28, 125, 425, 25, 5, 0, 0.36],
+            [19.2, 60, 265, 310, 28, 0, 0, 0.40], [22, -90, 300, 120, 5, 0, 22, 0.37], [24.6, 90, 305, 130, 40, 0, 26, 0.37], [27.4, 40, 190, 380, 25, 0, 0, 0.38], [30, 28, 125, 425, 25, 5, 0, 0.36]];
+    names = ["u_eye", "u_right", "u_up", "u_ahead", "u_place", "u_size", "u_ring", "u_whale", "u_pose", "u_pitch", "u_time"];
+    uniforms = {};
+    for (var _i = 0; _i < array_length(names); _i++) uniforms[$ names[_i]] = shader_get_uniform(shd_gps_table, names[_i]);
+
+    static clean = function()
     {
-        var _w = _i == 2 ? 2000 : 1400, _h = _i == 2 ? 1500 : 650, _x = _w * _part, _y = _h * _part;
+        pinch_screens_stop();
+        if (surface_exists(surface)) surface_free(surface);
+    };
+    static start = function()
+    {
+        pinch_screens_test_start(4, 1400, 650, 10);
+        pinch_screens_test_screen(2, 2000, 1500, 10);
+        pinch_screens_test_advance(1500);
+    };
+    /// Where a finger begins and ends, in pixels of its device
+    static way = function(_i, _edge, _part)
+    {
+        var _w = 1400, _h = 650;
+        if (_i == 2) { _w = 2000; _h = 1500; }
         switch (_edge)
         {
-            case PinchScreensEdge.Right: pinch_screens_test_swipe(_i, _w - 400, _y, _w - 10, _y, 180, 0); break;
-            case PinchScreensEdge.Left: pinch_screens_test_swipe(_i, 400, _y, 10, _y, 180, 0); break;
-            case PinchScreensEdge.Top: pinch_screens_test_swipe(_i, _x, 400, _x, 10, 180, 0); break;
-            case PinchScreensEdge.Bottom: pinch_screens_test_swipe(_i, _x, _h - 400, _x, _h - 10, 180, 0); break;
+            case PinchScreensEdge.Right: return [_w - 400, _h * _part, _w - 10, _h * _part];
+            case PinchScreensEdge.Left: return [400, _h * _part, 10, _h * _part];
+            case PinchScreensEdge.Top: return [_w * _part, 400, _w * _part, 10];
+        }
+        return [_w * _part, _h - 400, _w * _part, _h - 10];
+    };
+    static pinch = function(_pair)
+    {
+        for (var _k = 0; _k < 6; _k += 3)
+        {
+            var _w = way(_pair[_k], _pair[_k + 1], _pair[_k + 2]);
+            pinch_screens_test_swipe(_pair[_k], _w[0], _w[1], _w[2], _w[3], 180, 0);
         }
     };
-    static step = function()
+    static mine = function(_i)      // the screen of a device in its own field
     {
-        if (frames mod 60 == 20)
+        var _f = pinch_screens_test_get_field(_i);
+        for (var _k = 0; _k < array_length(_f.screens); _k++) if (_f.screens[_k].is_me) return _f.screens[_k];
+        return undefined;
+    };
+    /// One pinch after the other at once, to learn where everything will lie
+    static rehearse = function()
+    {
+        start();
+        for (var _i = 0; _i < 4; _i++) { pinch(pairs[_i]); pinch_screens_test_advance(1500); }
+        var _f = pinch_screens_get_field();
+        size = [_f.width, _f.height];
+        screens = [];
+        for (var _i = 0; _i < 5; _i++) array_push(screens, mine(_i));
+        pinch_screens_stop();
+        start();
+    };
+    static soft = function(_a, _b, _v) { _v = clamp((_v - _a) / (_b - _a), 0, 1); return _v * _v * (3 - 2 * _v); };
+    /// How far a device still is from its place
+    static off = function(_i)
+    {
+        if (_i == 0) return 0;
+        return 1 - soft(join_times[_i - 1] - 1.7, join_times[_i - 1] - 0.45, clock);
+    };
+    /// The middle of a device on the table, and how it is turned
+    static place = function(_i)
+    {
+        var _s = screens[_i], _o = off(_i);
+        return [_s.x + _s.width / 2 - size[0] / 2 + 20 + apart[_i][0] * _o, _s.y + _s.height / 2 - size[1] / 2 + 2 + apart[_i][1] * _o, apart[_i][2] * _o];
+    };
+    static ring = function(_x, _y, _strength)
+    {
+        rings[ring_next] = [_x, _y, 0, _strength];
+        ring_next = (ring_next + 1) mod 4;
+    };
+    static splash = function(_x, _y, _n)
+    {
+        ring(_x, _y, 1.2);
+        repeat (_n)
         {
-            switch (turn++ mod 7)
+            var _a = random(360), _v = random_range(15, 75);
+            array_push(drops, [_x + lengthdir_x(12, _a), _y + lengthdir_y(9, _a), 0, lengthdir_x(_v, _a) + 25, lengthdir_y(_v, _a), random_range(70, 230), random_range(0.6, 1.9)]);
+        }
+    };
+    /// The whale: its middle, yaw, pitch, bend, half its length
+    static whale = function()
+    {
+        var _j = clock - jump_from;
+        if (_j >= 0 && _j < 4.4)
+        {
+            var _u = _j / 4.4, _z = -125 + 760 * _u * (1 - _u);
+            return [lerp(-175, 195, _u), 14 + 16 * sin(_u * 3), _z, 0.05, arctan2(760 * (1 - 2 * _u), 420) * 0.92, 0.34, 88];
+        }
+        var _g = (clock - glide_from) / 8.4;
+        if (_g < 0) return [0, 0, -400, 0, 0, 0, 90];
+        var _turn = floor(_g) mod 2, _x = lerp(-275, 275, frac(_g)), _y = 8 + 26 * sin(frac(_g) * 5.5 + 0.6), _yaw = 0.26 * cos(frac(_g) * 5.5 + 0.6);
+        if (_turn == 1) { _x = -_x; _yaw = pi - _yaw; }
+        return [_x, _y, -44 + 6 * sin(clock * 0.8), _yaw, 0.06 * cos(clock * 0.8), 0, 106];
+    };
+    static step = function(_seconds = 1 / 60)
+    {
+        if (size == undefined) rehearse();
+        clock += _seconds;
+        if (joins < 4 && clock >= join_times[joins] - 0.2) { pinch(pairs[joins]); joins++; }
+        pinch_screens_test_advance(round(_seconds * 1000));
+        var _n = array_length(pinch_screens_get_field().screens);
+        for (var _i = 0; _i < 5; _i++)
+        {
+            var _in = array_length(pinch_screens_test_get_field(_i).screens) > 1;     // what the engine says
+            if (_in && together[_i] == 0)
             {
-                case 0: swipe(0, PinchScreensEdge.Right, 0.5); swipe(1, PinchScreensEdge.Left, 0.4); break;
-                case 1: swipe(1, PinchScreensEdge.Bottom, 0.5); swipe(2, PinchScreensEdge.Top, 0.5); break;
-                case 2: swipe(0, PinchScreensEdge.Bottom, 0.3); swipe(3, PinchScreensEdge.Left, 0.5); break; // a phone that lies turned
-                case 3: swipe(2, PinchScreensEdge.Right, 0.3); swipe(4, PinchScreensEdge.Bottom, 0.5); break;
-                case 6: for (var _i = 1; _i < 5; _i++) pinch_screens_test_do(_i, 0); break;
+                flash[_i] = 1;
+                if (_i > 0)
+                {
+                    var _p = pairs[_i - 1], _w = way(_p[0], _p[1], _p[2]), _at = pinch_screens_to_field(_w[2], _w[3], screens[_p[0]], 10);
+                    ring(_at.x - size[0] / 2 + 20, _at.y - size[1] / 2 + 2, 1.1);
+                }
+            }
+            if (_in) together[_i] = min(1, together[_i] + _seconds * 1.6);
+            flash[_i] *= exp(-2.6 * _seconds);
+        }
+        for (var _i = 0; _i < 4; _i++) rings[_i][2] += _seconds;
+        // the whale goes through the water: once up, once down
+        var _j = clock - jump_from, _b = whale();
+        if (_j > 0.55 && _j < 1.3 && !wet) { wet = true; splash(-96, 14, 90); }
+        if (_j > 3.25 && wet) { wet = false; splash(118, 26, 150); }
+        if (_j >= 4.4) { jump_from = clock + 13; glide_from = clock + 0.1; }
+        if (!film && _n == 5 && _j < 0 && clock > 13 && mouse_check_button_pressed(mb_left) && device_mouse_y_to_gui(0) > 60) jump_from = clock;
+        for (var _i = array_length(drops) - 1; _i >= 0; _i--)
+        {
+            var _d = drops[_i];
+            _d[5] -= 260 * _seconds;
+            _d[0] += _d[3] * _seconds;
+            _d[1] += _d[4] * _seconds;
+            _d[2] += _d[5] * _seconds;
+            if (_d[2] < 0) array_delete(drops, _i, 1);
+        }
+    };
+    static look = function()
+    {
+        var _e = [28 + 190 * sin((clock - 30) * 0.22), 125 + 135 * (1 - exp((30 - clock) * 0.3)), 425 - 95 * (1 - exp((30 - clock) * 0.3)), 25, 5, 0, 0.36 + 0.03 * (1 - exp((30 - clock) * 0.3))];
+        for (var _i = 0; _i < array_length(path) - 1; _i++) if (clock >= path[_i][0] && clock < path[_i + 1][0])
+        {
+            // a smooth curve through all the places
+            var _a = path[max(0, _i - 1)], _b = path[_i], _c = path[_i + 1], _d = path[min(array_length(path) - 1, _i + 2)], _h = _c[0] - _b[0], _v = (clock - _b[0]) / _h;
+            for (var _k = 1; _k < 8; _k++)
+            {
+                var _m0 = (_c[_k] - _a[_k]) / max(0.1, _c[0] - _a[0]) * _h * 0.8, _m1 = (_d[_k] - _b[_k]) / max(0.1, _d[0] - _b[0]) * _h * 0.8;
+                _e[_k - 1] = (2 * _v * _v * _v - 3 * _v * _v + 1) * _b[_k] + (_v * _v * _v - 2 * _v * _v + _v) * _m0 + (3 * _v * _v - 2 * _v * _v * _v) * _c[_k] + (_v * _v * _v - _v * _v) * _m1;
             }
         }
-        frames++;
-        pinch_screens_test_advance(17);
-        comet.run(pinch_screens_get_field(), pinch_screens_get_time());
+        var _ax = _e[3] - _e[0], _ay = _e[4] - _e[1], _az = _e[5] - _e[2], _l = sqrt(_ax * _ax + _ay * _ay + _az * _az);
+        _ax /= _l; _ay /= _l; _az /= _l;
+        var _r = sqrt(_ax * _ax + _ay * _ay), _wide = _e[6] * display_get_gui_width() / display_get_gui_height();
+        view = { eye: [_e[0], _e[1], _e[2]], ahead: [_ax, _ay, _az], right: [-_ay / _r, _ax / _r, 0], up: [-_az * _ax / _r, -_az * _ay / _r, _r], lens: _e[6], wide: _wide };
+    };
+    /// Where a point over the table is seen: x, y, pixels in a mm there
+    static seen = function(_x, _y, _z)
+    {
+        var _v = view, _a = _x - _v.eye[0], _b = _y - _v.eye[1], _c = _z - _v.eye[2], _w = display_get_gui_width(), _h = display_get_gui_height();
+        var _d = max(1, _a * _v.ahead[0] + _b * _v.ahead[1] + _c * _v.ahead[2]);
+        return [_w / 2 * (1 + (_a * _v.right[0] + _b * _v.right[1]) / _d / _v.wide), _h / 2 * (1 - (_a * _v.up[0] + _b * _v.up[1] + _c * _v.up[2]) / _d / _v.lens), _h / 2 / _d / _v.lens];
     };
     static draw = function()
     {
-        var _f = pinch_screens_get_field(), _w = display_get_gui_width(), _scale = min((_w - 60) / _f.width, 560 / _f.height, 4);
-        matrix_set(matrix_world, matrix_build(_w / 2 - _f.width * _scale / 2, 390 - _f.height * _scale / 2, 0, 0, 0, 0, _scale, _scale, 1));
-        for (var _i = 0; _i < array_length(_f.screens); _i++)
+        if (size == undefined) return;
+        look();
+        var _w = display_get_gui_width(), _h = display_get_gui_height(), _fine = 1, _b = whale(), _place = [], _size = [], _ring = [];
+        if (film) _fine = 2;
+        if (os_type == os_android || os_type == os_ios) _fine = 0.6;
+        if (!surface_exists(surface)) surface = surface_create(ceil(_w * _fine), ceil(_h * _fine));
+        for (var _i = 0; _i < 5; _i++)
         {
-            var _s = _f.screens[_i];
-            draw_set_color(#2a3644);
-            draw_rectangle(_s.x - 3, _s.y - 3, _s.x + _s.width + 3, _s.y + _s.height + 3, false);
-            draw_set_color(_s.is_host ? #16324a : #141f2b);
-            draw_rectangle(_s.x, _s.y, _s.x + _s.width, _s.y + _s.height, false);
-            draw_set_color(c_white);
+            var _p = place(_i);
+            array_push(_place, _p[0], _p[1], cos(_p[2]), sin(_p[2]));
+            array_push(_size, screens[_i].width / 2, screens[_i].height / 2, together[_i], flash[_i]);
         }
-        demo_sky(_f);
-        for (var _i = 0; _i < array_length(_f.screens); _i++)
+        for (var _i = 0; _i < 4; _i++) array_push(_ring, rings[_i][0], rings[_i][1], rings[_i][2], rings[_i][3]);
+        surface_set_target(surface);
+        shader_set(shd_gps_table);
+        shader_set_uniform_f_array(uniforms.u_eye, view.eye);
+        shader_set_uniform_f_array(uniforms.u_ahead, view.ahead);
+        shader_set_uniform_f(uniforms.u_right, view.right[0] * view.wide, view.right[1] * view.wide, 0);
+        shader_set_uniform_f(uniforms.u_up, view.up[0] * view.lens, view.up[1] * view.lens, view.up[2] * view.lens);
+        shader_set_uniform_f_array(uniforms.u_place, _place);
+        shader_set_uniform_f_array(uniforms.u_size, _size);
+        shader_set_uniform_f_array(uniforms.u_ring, _ring);
+        shader_set_uniform_f(uniforms.u_whale, _b[0], _b[1], _b[2]);
+        shader_set_uniform_f(uniforms.u_pose, cos(_b[3]), sin(_b[3]), _b[5], _b[6]);
+        shader_set_uniform_f(uniforms.u_pitch, cos(_b[4]), sin(_b[4]));
+        shader_set_uniform_f(uniforms.u_time, clock, 1);
+        draw_primitive_begin_texture(pr_trianglestrip, -1);
+        draw_vertex_texture(0, 0, 0, 0);
+        draw_vertex_texture(surface_get_width(surface), 0, 1, 0);
+        draw_vertex_texture(0, surface_get_height(surface), 0, 1);
+        draw_vertex_texture(surface_get_width(surface), surface_get_height(surface), 1, 1);
+        draw_primitive_end();
+        shader_reset();
+        surface_reset_target();
+        var _filter = gpu_get_tex_filter();
+        gpu_set_tex_filter(true);
+        gpu_set_blendenable(false);
+        draw_surface_stretched(surface, 0, 0, _w, _h);
+        gpu_set_blendenable(true);
+        gpu_set_tex_filter(_filter);
+        // drops
+        gpu_set_blendmode(bm_add);
+        for (var _i = 0; _i < array_length(drops); _i++)
         {
-            var _s = _f.screens[_i], _c = pinch_screens_to_field(50, 40, _s, 10);
-            draw_text_transformed_color(_c.x, _c.y, $"{_s.name}{_s.is_host ? " (host)" : ""}", 0.45, 0.45, _s.angle, DEMO_SOFT, DEMO_SOFT, DEMO_SOFT, DEMO_SOFT, 1);
+            var _d = drops[_i], _s = seen(_d[0], _d[1], _d[2]);
+            draw_circle_color(_s[0], _s[1], _d[6] * _s[2] * 1.6, #4a8aa0, c_black, false);
+            draw_circle_color(_s[0], _s[1], _d[6] * _s[2] * 0.6, #ffffff, #5aa8c0, false);
         }
-        comet.draw(pinch_screens_get_time());
-        matrix_set(matrix_world, matrix_build_identity());
-        demo_text(_w / 2, 70, $"Four made-up phones and a tablet: {array_length(_f.screens)} make a field of {round(_f.width)} x {round(_f.height)} mm. {comet.stars} stars", DEMO_SOFT, 1.3, fa_center);
+        // the two fingers of the next pinch: they land, slide over the edge, and are gone
+        for (var _i = 0; _i < 4; _i++)
+        {
+            var _t = clock - join_times[_i] + 0.2;
+            if (_t < -0.6 || _t > 0.45) continue;
+            for (var _k = 0; _k < 6; _k += 3)
+            {
+                var _who = pairs[_i][_k], _path = way(_who, pairs[_i][_k + 1], pairs[_i][_k + 2]), _light = min(1, (_t + 0.6) * 4, (0.45 - _t) * 3);
+                for (var _g = 9; _g >= 0; _g--)
+                {
+                    var _go = clamp((_t - _g * 0.018) / 0.18, 0, 1), _f = pinch_screens_to_field(lerp(_path[0], _path[2], _go), lerp(_path[1], _path[3], _go), screens[_who], 10), _o = off(_who);
+                    var _s = seen(_f.x - size[0] / 2 + 20 + apart[_who][0] * _o, _f.y - size[1] / 2 + 2 + apart[_who][1] * _o, 0), _c = merge_color(c_black, #ffd890, _light * (1 - _g / 10) * 0.55);
+                    draw_circle_color(_s[0], _s[1], 9 * _s[2], _c, c_black, false);
+                    if (_g == 0) draw_circle_color(_s[0], _s[1], 4.2 * _s[2], merge_color(c_black, c_white, _light), _c, false);
+                }
+            }
+        }
+        gpu_set_blendmode(bm_normal);
+        if (film) return;
+        var _n = pinch_screens_get_field(), _say = "Four made-up phones and a tablet, joined by the real engine";
+        if (array_length(_n.screens) > 1) _say = $"{array_length(_n.screens)} screens are one field of {round(_n.width)} x {round(_n.height)} mm";
+        if (array_length(_n.screens) == 5) _say += ". Click: the whale jumps";
+        draw_set_alpha(0.55);
+        demo_box(_w / 2 - string_width(_say) * 0.65 - 16, 62, string_width(_say) * 1.3 + 32, 38, c_black);
+        draw_set_alpha(1);
+        demo_text(_w / 2, 70, _say, DEMO_TEXT, 1.3, fa_center);
     };
+    while (clock < _from) step();
 }
 
 // ------------------------------------------------------------------------------------------------ page: how large is this screen

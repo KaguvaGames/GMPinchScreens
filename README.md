@@ -4,6 +4,10 @@ Lay two phones side by side, put a finger on each, pinch them together across th
 playfield** for a GameMaker game. A third and a fourth join the same way, up to sixteen.
 On real phones only joining with the arrow buttons has worked so far, see below. Functions start with **`pinch_screens_`**.
 
+![The demo: five made-up devices on a table are one sea, and a whale leaps across them](docs/pictures/table.png)
+
+The picture is the demo's page with made-up phones: the table and the whale are drawn by a shader, the joining is the extension's own work.
+
 ## When to use it
 
 **A good choice for:**
@@ -129,8 +133,8 @@ The GML part (`GMPinchScreens_tools`) is yours to change.
 
 ## Demo
 
-`source/GMPinchScreens_gml`: **Comet** flies across all the phones and collects stars, a tap pushes it; **Made-up phones** shows the same on a
-table of five devices that only exist in the test network; **Screen size**; **Tests**. [TESTING.md](TESTING.md) says how to try it with two phones.
+`source/GMPinchScreens_gml`: **Comet** flies across all the phones and collects stars, a tap pushes it; **Made-up phones** shows a
+table with four phones and a tablet that only exist in the test network: they are pinched together one by one, and a whale swims through all of them (a click makes it jump); **Screen size**; **Tests**. [TESTING.md](TESTING.md) says how to try it with two phones.
 With `DEMO_HAND` on (`tools/windows/gps_apk.ps1 -Hand`; for iOS set the macro in a copy) the Comet page is a by-hand test for two phones: no tabs,
 arrow buttons once the other phone is found, a trail and a plain reason for every finger, everything in the log, and a result after 20 s together.
 

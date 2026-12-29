@@ -15,8 +15,10 @@ for s in SCRIPTS:
     write(os.path.join(G, 'scripts', s, s + '.yy'), script_yy(s))
 write(os.path.join(G, 'rooms', 'rm_gps_demo', 'rm_gps_demo.yy'), room_yy('rm_gps_demo', ['obj_gps_app']))
 
+write(os.path.join(G, 'shaders', 'shd_gps_table', 'shd_gps_table.yy'), script_yy('shd_gps_table').replace('GMScript', 'GMShader').replace('"$GMShader":"v1"', '"$GMShader":""').replace('  "isCompatibility":false,\n  "isDnD":false,\n', '').replace('"resourceVersion":"2.0",\n}', '"resourceVersion":"2.0",\n  "type":1,\n}'))
+
 res = [("ExtensionCore", "extensions/ExtensionCore/ExtensionCore.yy"), ("GMPinchScreens", "extensions/GMPinchScreens/GMPinchScreens.yy")]
 res += [(s, f"scripts/{s}/{s}.yy") for s in ["ExtensionCore_api", "ExtensionCore_exports", "GMPinchScreens_API"] + SCRIPTS]
-res += [("obj_gps_app", "objects/obj_gps_app/obj_gps_app.yy"), ("rm_gps_demo", "rooms/rm_gps_demo/rm_gps_demo.yy")]
+res += [("shd_gps_table", "shaders/shd_gps_table/shd_gps_table.yy"), ("obj_gps_app", "objects/obj_gps_app/obj_gps_app.yy"), ("rm_gps_demo", "rooms/rm_gps_demo/rm_gps_demo.yy")]
 write(os.path.join(G, 'GMPinchScreens.yyp'), project_yy('GMPinchScreens', res, ['rm_gps_demo']))
 print('ok', len(res), 'resources')

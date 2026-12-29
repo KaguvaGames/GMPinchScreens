@@ -14,6 +14,13 @@ order = [3, 0, 1, 2];
 turn = -1;
 frames = 0;
 shot = "";
+// The film of the made-up phones: GMPINCHSCREENS_FILM=1, or quick for a few pictures of it
+film = "";
+if (os_browser == browser_not_a_browser && !autotest && !two) film = environment_get_variable("GMPINCHSCREENS_FILM");
+if (film != "") window_set_size(1280, 720);
+film_frame = 0;
+table_from = 0;
+if (autotest) table_from = 21; // its picture: the whale in the air
 
 /// GUI pixels stay square: 720 high, and as wide as the window's shape wants
 fit = function()
@@ -31,7 +38,7 @@ open_page = function(_page)
     switch (_page)
     {
         case 0: scene = new DemoComet(autotest || two); break;
-        case 1: scene = new DemoTable(); break;
+        case 1: scene = new DemoTable(table_from, film != ""); break;
         case 2: scene = new DemoSize(); break;
         case 3: gt_start(two); break;
     }
@@ -55,4 +62,5 @@ if (autotest || two)
         return 1;
     });
 }
+else if (film != "") open_page(1);
 else open_page(0);

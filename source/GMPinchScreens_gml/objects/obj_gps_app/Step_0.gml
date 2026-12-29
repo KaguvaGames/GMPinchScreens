@@ -1,4 +1,5 @@
 fit();
+if (film != "") { scene.step(1 / 30); exit; }
 if ((autotest || two) && turn < 0) // let the window appear
 {
     if (++frames > 30)
