@@ -1,0 +1,9 @@
+{
+  "$GMShader":"",
+  "%Name":"shd_gps_blur",
+  "name":"shd_gps_blur",
+  "parent":{"name":"Scripts","path":"folders/Demo/Scripts.yy",},
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}

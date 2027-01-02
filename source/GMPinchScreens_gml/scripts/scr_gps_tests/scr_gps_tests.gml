@@ -1035,6 +1035,46 @@ function gt_end()
     return gt_steps([function() { gt_same(gt_types(), "", "no events after the end"); pinch_screens_clear_callback(); }]);
 }
 
+/// The pages Train, Dragon and Air hockey: the real engine joins all their devices, and there is a picture
+function gt_page(_s, _name)
+{
+    var _t = global.gt_state, _n = 0, _from = get_timer(), _all = {}, _last, _far = 0;
+    _t.part = "page " + _name;
+    _t.before = _t.passed + _t.failed;
+    _t.bad = _t.failed;
+    while (_s.joined_count() < _s.count && _n++ < 1500) _s.play();
+    gt_same(_s.joined_count(), _s.count, "devices of the page that joined");
+    gt_same(gt_count(0), _s.count, "screens of the first one's field");
+    gt_same(gt_count(_s.count - 1), _s.count, "screens of the last one's field");
+    if (_name == "Train")
+    {
+        _last = _s.count - 1;
+        _s.take(_last);
+        repeat (90) _s.play();
+        gt_same(_s.is_joined(_last), false, "taken away");
+        gt_same(_s.joined_count(), _s.count - 1, "the others stay together");
+        _s.bring(_last);
+        for (_n = 0; _n < 400 && !_s.is_joined(_last); _n++) _s.play();
+        gt_same(_s.joined_count(), _s.count, "pinched again");
+    }
+    else repeat (600)
+    {
+        _s.play();
+        if (_name == "Air hockey") for (var _i = 0; _i < 3; _i++) _far = max(_far, abs(_s.pucks[_i].x) - _s.W, abs(_s.pucks[_i].y) - _s.H);
+    }
+    if (_name == "Air hockey")
+    {
+        gt_ok(_far <= 0, $"a puck left the field by {_far}");
+        gt_ok(_s.goals[0] + _s.goals[1] > 0, "no goal in ten seconds");
+    }
+    _s.fine = 20;
+    _s.draw(640, 360);
+    for (var _y = 20; _y < 360; _y += 40) for (var _x = 20; _x < 640; _x += 40) _all[$ "c" + string(surface_getpixel(_s.surfaces[5], _x, _y))] = 1;
+    gt_ok(variable_struct_names_count(_all) > 30, $"only {variable_struct_names_count(_all)} colours in the picture");
+    gt_log($"{_t.part}: {_t.passed + _t.failed - _t.before} checks, {_t.failed - _t.bad} failed, {(get_timer() - _from) div 1000} ms");
+    _t.part = "";
+}
+
 // ------------------------------------------------------------------------------------------------ two windows test each other
 
 /// GMPINCHSCREENS_TWO = A or B (or the argument -two=A). With GMPINCHSCREENS_NET = lan the packets go over the network (only in a closed

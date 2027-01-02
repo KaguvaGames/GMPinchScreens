@@ -11,7 +11,7 @@ if ((autotest || two) && turn < 0) // let the window appear
     exit;
 }
 if (page == 3) gt_step();
-else if (scene != undefined) scene.step();
+else if (scene != undefined && (global.gps_film == undefined || page != 1)) scene.step();
 
 if (!autotest && !two)
 {
@@ -23,7 +23,8 @@ if (!autotest && !two)
 // the autotest: each page for a while, and a picture of it
 if (page == 3 && !global.gt_state.done) exit;
 frames++;
-if (frames == 150) shot = ["comet", "table", "size", "tests"][page];
+if (frames == 2 && page >= 4) gt_page(scene, names[page]);
+if (frames == 150) shot = ["comet", "table", "size", "tests", "train", "dragon", "hockey"][page];
 if (frames < 153 + (os_browser == browser_not_a_browser ? 0 : 90)) exit; // in a browser the picture is taken from outside, a little later
 frames = 0;
 if (!two && ++turn < array_length(order))

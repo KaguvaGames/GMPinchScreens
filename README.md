@@ -25,10 +25,10 @@ The picture is the demo's page with made-up phones: the table and the whale are 
 
 | Platform | Autotest (made-up devices) | Two real windows join, compare and talk |
 |---|---|---|
-| Windows | 531 of 531 | yes |
-| macOS | 531 of 531 | yes; also over the `Game` connection, 3 runs of 3 |
-| Linux (a slow virtual machine) | 531 of 531 | yes, in all three ways: this computer, the `Game` connection, and the real search (broadcast) over a closed two-computer network. The time limits are not always met, see below |
-| Browser (Edge) | 532 of 532 | no local network in browsers: `NotSupported`; the `Game` connection passes its test |
+| Windows | 548 of 548 (2027-01-01) | yes |
+| macOS | 548 of 548 (2027-01-01) | yes; also over the `Game` connection, 3 runs of 3 |
+| Linux (a slow virtual machine) | 548 of 548 (2027-01-01) | yes, in all three ways: this computer, the `Game` connection, and the real search (broadcast) over a closed two-computer network. The time limits are not always met, see below |
+| Browser (Edge) | 549 of 549 (2027-01-01) | no local network in browsers: `NotSupported`; the `Game` connection passes its test |
 | Android 15 emulator | 531 of 531 | no |
 | iOS simulator | 531 of 531 | no |
 | iPhone 13 + Pixel 9 | | **joined by the arrow buttons** (`pinch_screens_join_side`) over the home Wi-Fi: field 294 x 65 mm, 20 s together, 10 messages each way, on both (2026-12-24) |
@@ -134,7 +134,10 @@ The GML part (`GMPinchScreens_tools`) is yours to change.
 ## Demo
 
 `source/GMPinchScreens_gml`: **Comet** flies across all the phones and collects stars, a tap pushes it; **Made-up phones** shows a
-table with four phones and a tablet that only exist in the test network: they are pinched together one by one, and a whale swims through all of them (a click makes it jump); **Screen size**; **Tests**. [TESTING.md](TESTING.md) says how to try it with two phones.
+table with four phones and a tablet that only exist in the test network: they are pinched together one by one, and a whale swims through all of them (a click makes it jump); **Train**: two toy trains run
+over phones and tablets, and the line closes again when a phone is pushed to another place; **Dragon**: sixteen phones, and it flies to your finger; **Air hockey** on four
+phones, two people or you against the computer; **Screen size**; **Tests**. In Train, Dragon and Air hockey every made-up phone draws its own picture, from its own
+`pinch_screens_get_field`, with the same code a real phone would use. Those three pages need a good graphics card: in a browser with an Intel HD Graphics 630, Air hockey ran at 19 frames a second, Train at 9 and Dragon at 5. They were not tried on real phones yet. [TESTING.md](TESTING.md) says how to try it with two phones.
 With `DEMO_HAND` on (`tools/windows/gps_apk.ps1 -Hand`; for iOS set the macro in a copy) the Comet page is a by-hand test for two phones: no tabs,
 arrow buttons once the other phone is found, a trail and a plain reason for every finger, everything in the log, and a result after 20 s together.
 

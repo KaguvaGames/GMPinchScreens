@@ -1,6 +1,6 @@
 draw_clear(DEMO_BACK);
-if (scene != undefined) scene.draw();
-if (film != "") exit;
+if (scene != undefined) { if (global.gps_film != undefined && page == 1) gps_film_frame(); else if (page >= 4) scene.show(); else scene.draw(); }
+if (film != "" || global.gps_film != undefined) exit;
 var _w = display_get_gui_width() / array_length(names);
 for (var _i = 0; _i < array_length(names) && !DEMO_HAND; _i++) // by hand: no tabs, a touch up there must not leave the page
 {

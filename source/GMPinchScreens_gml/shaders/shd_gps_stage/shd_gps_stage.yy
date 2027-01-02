@@ -1,0 +1,9 @@
+{
+  "$GMShader":"",
+  "%Name":"shd_gps_stage",
+  "name":"shd_gps_stage",
+  "parent":{"name":"Scripts","path":"folders/Demo/Scripts.yy",},
+  "resourceType":"GMShader",
+  "resourceVersion":"2.0",
+  "type":1,
+}
